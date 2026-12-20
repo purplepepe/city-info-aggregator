@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: Gateway Service API
+  description: "Public API aggregating city, weather, Wikipedia articles and exchange\
+    \ rate data"
+  version: "1.0"
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+tags:
+- name: Cities
+  description: Aggregated information about cities
+paths:
+  /api/cities/{city}:
+    get:
+      tags:
+      - Cities
+      summary: Get aggregated city information
+      description: "Returns location, current weather, nearby Wikipedia articles and\
+        \ exchange rate. If weather, info or exchange rate is unavailable, returns\
+        \ 206 with meta.degraded=true"
+      operationId: getCityInfo
+      parameters:
+      - name: city
+        in: path
+        description: City name
+        required: true
+        schema:
+          type: string
+        example: Lodz
+      - name: lang
+        in: query
+        description: Language of Wikipedia articles
+        required: false
+        schema:
+          type: string
+          default: pl
+        example: pl
+      - name: units
+        in: query
+        description: "Units: metric or imperial"
+        required: false
+        schema:
+          type: string
+          default: metric
+        example: metric
+      responses:
+        "502":
+          description: City service is unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "400":
+          description: Invalid parameters
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: City not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "200":
+          description: Complete response
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CityInfoDto"
+        "206":
+          description: Partial response - some data sources are unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CityInfoDto"
+components:
+  schemas:
+    ErrorDto:
+      type: object
+      properties:
+        message:
+          type: string
+    CityDto:
+      type: object
+      properties:
+        name:
+          type: string
+        country:
+          type: string
+        lat:
+          type: number
+          format: double
+        lon:
+          type: number
+          format: double
+    CityInfoDto:
+      type: object
+      properties:
+        city:
+          $ref: "#/components/schemas/CityDto"
+        weather:
+          $ref: "#/components/schemas/WeatherDto"
+        info:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfoItemDto"
+        fx:
+          $ref: "#/components/schemas/FxDto"
+        meta:
+          $ref: "#/components/schemas/MetaDto"
+    ForecastHourDto:
+      type: object
+      properties:
+        t:
+          type: string
+          format: date-time
+        temp:
+          type: number
+          format: double
+    FxDto:
+      type: object
+      properties:
+        localCurrency:
+          type: string
+        rates:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+        source:
+          type: string
+    InfoItemDto:
+      type: object
+      properties:
+        title:
+          type: string
+        snippet:
+          type: string
+        url:
+          type: string
+        imageUrl:
+          type: string
+    MetaDto:
+      type: object
+      properties:
+        requestedAt:
+          type: string
+          format: date-time
+        sources:
+          type: array
+          items:
+            type: string
+        degraded:
+          type: boolean
+    WeatherDto:
+      type: object
+      properties:
+        temp:
+          type: number
+          format: double
+        feelsLike:
+          type: number
+          format: double
+        condition:
+          type: string
+        forecastHours:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastHourDto"
