@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-//endpoint wewnętrzny wołany tylko przez gateway-service
+// endpoint wewnętrzny wołany tylko przez gateway-service
 @RestController
 @RequestMapping("/internal/city")
 @RequiredArgsConstructor

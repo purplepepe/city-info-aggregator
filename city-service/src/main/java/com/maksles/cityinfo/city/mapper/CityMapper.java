@@ -14,7 +14,7 @@ public interface CityMapper {
     @Mapping(source = "address.countryCode", target = "country", qualifiedByName = "toUpperCase")
     CityDto toDto(NominatimPlaceDto place);
 
-    //Nominatim zwraca kod kraju małymi literami ("pl"), standard iso to wielkie litery
+    // Nominatim zwraca kod kraju małymi literami ("pl"), standard iso to wielkie litery
     @Named("toUpperCase")
     default String toUpperCase(String value) {
         return value == null ? null : value.toUpperCase();

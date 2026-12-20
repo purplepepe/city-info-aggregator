@@ -17,7 +17,7 @@ public record FindCityCommand(String query, String lang) {
         if (lang == null || lang.isBlank()) {
             throw new ValidationException("Language must not be blank");
         }
-        //normalizacja: bez spacji na początku i końcu
+        // normalizacja: bez spacji na początku i końcu
         query = query.trim();
         lang = lang.trim();
     }

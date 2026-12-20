@@ -10,7 +10,6 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <!-- w pozostałych modułach: gateway-service / weather-service / info-service -->
     <artifactId>weather-service</artifactId>
 
     <dependencies>

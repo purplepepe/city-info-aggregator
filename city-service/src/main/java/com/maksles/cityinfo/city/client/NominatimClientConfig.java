@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 // celowo bez @Configuration, inaczej ustawienia obejmą wszystkich klientów Feign
 public class NominatimClientConfig {
 
-    //każde zapytanie musi mieć User-Agent identyfikujący aplikację
+    // każde zapytanie musi mieć User-Agent identyfikujący aplikację
     @Bean
     public RequestInterceptor nominatimUserAgentInterceptor(@Value("${nominatim.user-agent}") String userAgent) {
         return template -> template.header("User-Agent", userAgent);

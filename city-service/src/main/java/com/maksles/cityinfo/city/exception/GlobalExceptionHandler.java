@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-//zmienia wyjątki na odpowiedzi HTTP
+// zmienia wyjątki na odpowiedzi HTTP
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -23,7 +23,7 @@ public class GlobalExceptionHandler {
         return new ErrorDto(exception.getMessage());
     }
 
-    //nieoczekiwany błąd z Nominatim
+    // nieoczekiwany błąd z Nominatim
     @ExceptionHandler(FeignException.class)
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     public ErrorDto handleNominatimError(FeignException exception) {

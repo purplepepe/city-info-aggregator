@@ -1,8 +1,8 @@
 package com.maksles.cityinfo.city.exception;
 
+// niepoprawne dane wejściowe
 public class ValidationException extends RuntimeException {
 
-    //niepoprawne dane wejściowe
     public ValidationException(String message) {
         super(message);
     }
