@@ -4,6 +4,7 @@ import com.maksles.cityinfo.weather.client.OpenMeteoClient;
 import com.maksles.cityinfo.weather.client.OpenMeteoForecastDto;
 import com.maksles.cityinfo.weather.command.GetWeatherCommand;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -14,6 +15,7 @@ public class WeatherService {
 
     private final OpenMeteoClient openMeteoClient;
 
+    @Cacheable(cacheNames = "weather")
     public OpenMeteoForecastDto getWeather(GetWeatherCommand command) {
         return openMeteoClient.getForecast(command.lat(), command.lon(), toTemperatureUnit(command.units()));
     }
