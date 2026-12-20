@@ -13,17 +13,14 @@ import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
 import org.wiremock.spring.InjectWireMock;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // test całej ścieżki: kontroler -> serwis -> klient Feign -> WireMock udający Frankfurter
-@SpringBootTest
+@SpringBootTest(properties = {"external-api.retry.period=10", "external-api.retry.max-period=50"})
 @AutoConfigureMockMvc
 @EnableWireMock(@ConfigureWireMock(
         name = "frankfurter",
@@ -69,6 +66,9 @@ class ExchangeRateControllerIntegrationTest {
         mockMvc.perform(get("/internal/fx").param("country", "NG"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Exchange rates not available for currency: NGN"));
+
+        // 404 nie jest ponawiane
+        wireMock.verify(1, getRequestedFor(urlPathEqualTo(LATEST_URL)));
     }
 
     @Test
@@ -97,6 +97,9 @@ class ExchangeRateControllerIntegrationTest {
         mockMvc.perform(get("/internal/fx").param("country", "PL"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message").value("Unexpected error from external API"));
+
+        // 500 jest ponawiane - 3 próby = external-api.retry.max-attempts
+        wireMock.verify(3, getRequestedFor(urlPathEqualTo(LATEST_URL)));
     }
 
     // odpowiedź z podanym statusem i treścią z pliku w __files
