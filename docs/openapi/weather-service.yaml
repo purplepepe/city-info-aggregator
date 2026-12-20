@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: Weather Service API
+  description: Internal API providing current weather (Open-Meteo)
+  version: "1.0"
+servers:
+- url: http://localhost:8082
+  description: Generated server url
+tags:
+- name: Weather
+  description: Internal endpoint with current weather for coordinates
+paths:
+  /internal/weather:
+    get:
+      tags:
+      - Weather
+      summary: Get current weather for coordinates
+      operationId: getWeather
+      parameters:
+      - name: lat
+        in: query
+        description: Latitude
+        required: true
+        schema:
+          type: number
+          format: double
+        example: 51.7687
+      - name: lon
+        in: query
+        description: Longitude
+        required: true
+        schema:
+          type: number
+          format: double
+        example: 19.457
+      - name: units
+        in: query
+        description: "Units: metric or imperial"
+        required: false
+        schema:
+          type: string
+          default: metric
+        example: metric
+      responses:
+        "400":
+          description: Invalid coordinates or units
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "502":
+          description: Open-Meteo is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "200":
+          description: Current weather
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeatherDto"
+components:
+  schemas:
+    ErrorDto:
+      type: object
+      properties:
+        message:
+          type: string
+    ForecastHourDto:
+      type: object
+      properties:
+        t:
+          type: string
+          format: date-time
+        temp:
+          type: number
+          format: double
+    WeatherDto:
+      type: object
+      properties:
+        temp:
+          type: number
+          format: double
+        feelsLike:
+          type: number
+          format: double
+        condition:
+          type: string
+        forecastHours:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastHourDto"

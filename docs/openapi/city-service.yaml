@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: City Service API
+  description: Internal API resolving city names to coordinates (Nominatim)
+  version: "1.0"
+servers:
+- url: http://localhost:8081
+  description: Generated server url
+tags:
+- name: City
+  description: Internal geocoding endpoint
+paths:
+  /internal/city:
+    get:
+      tags:
+      - City
+      summary: Find city coordinates by name
+      operationId: findCity
+      parameters:
+      - name: query
+        in: query
+        description: City name to search for
+        required: true
+        schema:
+          type: string
+        example: Lodz
+      - name: lang
+        in: query
+        description: Language of returned city name
+        required: false
+        schema:
+          type: string
+          default: pl
+        example: pl
+      responses:
+        "429":
+          description: Rate limit for geocoding API exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "502":
+          description: Nominatim is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: City not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "200":
+          description: City found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CityDto"
+components:
+  schemas:
+    ErrorDto:
+      type: object
+      properties:
+        message:
+          type: string
+    CityDto:
+      type: object
+      properties:
+        name:
+          type: string
+        country:
+          type: string
+        lat:
+          type: number
+          format: double
+        lon:
+          type: number
+          format: double

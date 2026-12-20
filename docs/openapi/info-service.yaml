@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: Info Service API
+  description: Internal API providing Wikipedia articles and exchange rates
+  version: "1.0"
+servers:
+- url: http://localhost:8083
+  description: Generated server url
+tags:
+- name: Exchange rates
+  description: Internal endpoint with exchange rates for country currency
+- name: Info
+  description: Internal endpoint with Wikipedia articles near coordinates
+paths:
+  /internal/info:
+    get:
+      tags:
+      - Info
+      summary: Get Wikipedia articles near coordinates
+      operationId: getInfo
+      parameters:
+      - name: lat
+        in: query
+        description: Latitude
+        required: true
+        schema:
+          type: number
+          format: double
+        example: 51.7687
+      - name: lon
+        in: query
+        description: Longitude
+        required: true
+        schema:
+          type: number
+          format: double
+        example: 19.457
+      - name: lang
+        in: query
+        description: Wikipedia language
+        required: false
+        schema:
+          type: string
+          default: pl
+        example: pl
+      - name: limit
+        in: query
+        description: Maximum number of articles
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 3
+        example: 3
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "502":
+          description: Wikipedia API is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "400":
+          description: "Invalid coordinates, language or limit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "200":
+          description: List of nearby articles (may be empty)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InfoItemDto"
+  /internal/fx:
+    get:
+      tags:
+      - Exchange rates
+      summary: Get exchange rates for country currency
+      operationId: getExchangeRates
+      parameters:
+      - name: country
+        in: query
+        description: ISO 3166-1 alpha-2 country code
+        required: true
+        schema:
+          type: string
+        example: PL
+      responses:
+        "404":
+          description: Currency not found for country or not supported by exchange
+            rate API
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "502":
+          description: Exchange rate API is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "400":
+          description: Invalid country code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "200":
+          description: Exchange rates found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExchangeRatesDto"
+components:
+  schemas:
+    ErrorDto:
+      type: object
+      properties:
+        message:
+          type: string
+    InfoItemDto:
+      type: object
+      properties:
+        title:
+          type: string
+        snippet:
+          type: string
+        url:
+          type: string
+        imageUrl:
+          type: string
+    ExchangeRatesDto:
+      type: object
+      properties:
+        localCurrency:
+          type: string
+        rates:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+        source:
+          type: string

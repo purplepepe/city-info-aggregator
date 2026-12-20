@@ -29,7 +29,7 @@ public class GlobalExceptionHandler {
         return new ErrorDto(exception.getMessage());
     }
 
-    // nieoczekiwany błąd z Wikipedii lub Frankfurtera - retry i fallback dodamy w etapie 5
+    // błąd z Wikipedii lub Frankfurtera gdy ponowienia nie pomogły -> 502
     @ExceptionHandler(FeignException.class)
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     public ErrorDto handleExternalApiError(FeignException exception) {
