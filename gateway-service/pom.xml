@@ -22,6 +22,11 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
+        <!-- Spring Cloud CircuitBreaker (Resilience4j): fallback i odpowiedź częściowa, gdy serwis nie działa -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
+        </dependency>
         <!-- MapStruct: składanie odpowiedzi gateway z odpowiedzi serwisów -->
         <dependency>
             <groupId>org.mapstruct</groupId>
