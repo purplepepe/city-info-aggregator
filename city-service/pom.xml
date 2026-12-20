@@ -10,13 +10,22 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <!-- w pozostałych modułach: gateway-service / weather-service / info-service -->
     <artifactId>city-service</artifactId>
 
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <!-- OpenFeign: deklaratywny klient HTTP do Nominatim -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <!-- MapStruct: mapowanie odpowiedzi Nominatim na nasze DTO -->
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
         </dependency>
     </dependencies>
 
