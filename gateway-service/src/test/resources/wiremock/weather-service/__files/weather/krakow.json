@@ -1,0 +1,15 @@
+{
+  "temp": 6.9,
+  "feelsLike": 4.7,
+  "condition": "Cloudy",
+  "forecastHours": [
+    {
+      "t": "2026-12-20T19:00:00Z",
+      "temp": 6.9
+    },
+    {
+      "t": "2026-12-20T20:00:00Z",
+      "temp": 6.8
+    }
+  ]
+}
