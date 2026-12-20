@@ -3,6 +3,8 @@ package com.maksles.cityinfo.gateway.controller;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// test całej ścieżki gateway: trzy WireMocki udają serwisy wewnętrzne
+// test całej ścieżki gateway: trzy WireMocki udają serwisy wewnętrzne, circuit breaker działa naprawdę
 @SpringBootTest
 @AutoConfigureMockMvc
 @EnableWireMock({
@@ -61,11 +63,16 @@ class CityInfoControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakerRegistry;
+
     @BeforeEach
-    void resetWireMocks() {
+    void setUp() {
         cityService.resetAll();
         weatherService.resetAll();
         infoService.resetAll();
+        // obwody pamiętają błędy z poprzednich testów - każdy test zaczyna z zamkniętymi obwodami
+        circuitBreakerRegistry.getAllCircuitBreakers().forEach(CircuitBreaker::reset);
     }
 
     @Test
@@ -99,6 +106,58 @@ class CityInfoControllerIntegrationTest {
                 .withQueryParam("country", equalTo("PL")));
     }
 
+    // fallback: brak pogody -> 206, reszta danych jest, pogody nie ma w odpowiedzi
+    @Test
+    void shouldReturnPartialContentWithoutWeatherWhenWeatherServiceFails() throws Exception {
+        stubAllServicesForKrakow();
+        weatherService.stubFor(WireMock.get(urlPathEqualTo(WEATHER_URL))
+                .willReturn(aResponse().withStatus(500)));
+
+        mockMvc.perform(get("/api/cities/{city}", "Kraków"))
+                .andExpect(status().isPartialContent())
+                .andExpect(jsonPath("$.city.name").value("Kraków"))
+                .andExpect(jsonPath("$.weather").doesNotExist())
+                .andExpect(jsonPath("$.info", hasSize(2)))
+                .andExpect(jsonPath("$.fx.localCurrency").value("PLN"))
+                .andExpect(jsonPath("$.meta.sources", contains("Nominatim", "Wikipedia", "Frankfurter")))
+                .andExpect(jsonPath("$.meta.degraded").value(true));
+    }
+
+    // przykład z treści zadania: info-service padł -> zwracamy pogodę i meta z informacją o degradacji
+    @Test
+    void shouldReturnPartialContentWithoutInfoAndFxWhenInfoServiceFails() throws Exception {
+        stubAllServicesForKrakow();
+        infoService.stubFor(WireMock.get(urlPathEqualTo(INFO_URL))
+                .willReturn(aResponse().withStatus(503)));
+        infoService.stubFor(WireMock.get(urlPathEqualTo(FX_URL))
+                .willReturn(aResponse().withStatus(503)));
+
+        mockMvc.perform(get("/api/cities/{city}", "Kraków"))
+                .andExpect(status().isPartialContent())
+                .andExpect(jsonPath("$.weather.temp").value(6.9))
+                .andExpect(jsonPath("$.info").doesNotExist())
+                .andExpect(jsonPath("$.fx").doesNotExist())
+                .andExpect(jsonPath("$.meta.sources", contains("Nominatim", "Open-Meteo")))
+                .andExpect(jsonPath("$.meta.degraded").value(true));
+    }
+
+    // circuit breaker: po 5 błędach (minimum-number-of-calls) obwód się otwiera
+    // i kolejne zapytania w ogóle nie trafiają do weather-service - od razu fallback
+    @Test
+    void shouldStopCallingWeatherServiceWhenCircuitBreakerOpens() throws Exception {
+        stubAllServicesForKrakow();
+        weatherService.stubFor(WireMock.get(urlPathEqualTo(WEATHER_URL))
+                .willReturn(aResponse().withStatus(500)));
+
+        for (int request = 0; request < 6; request++) {
+            mockMvc.perform(get("/api/cities/{city}", "Kraków"))
+                    .andExpect(status().isPartialContent());
+        }
+
+        // 6 zapytań do gateway, ale tylko 5 dotarło do weather-service
+        weatherService.verify(5, getRequestedFor(urlPathEqualTo(WEATHER_URL)));
+    }
+
     @Test
     void shouldReturn404WithoutCallingOtherServicesWhenCityIsNotFound() throws Exception {
         cityService.stubFor(WireMock.get(urlPathEqualTo(CITY_URL))
@@ -107,6 +166,20 @@ class CityInfoControllerIntegrationTest {
         mockMvc.perform(get("/api/cities/{city}", "xyzqwe123"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("City not found: xyzqwe123"));
+
+        weatherService.verify(0, anyRequestedFor(anyUrl()));
+        infoService.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    // bez miasta nie ma odpowiedzi częściowej - 502
+    @Test
+    void shouldReturn502WhenCityServiceFails() throws Exception {
+        cityService.stubFor(WireMock.get(urlPathEqualTo(CITY_URL))
+                .willReturn(aResponse().withStatus(500)));
+
+        mockMvc.perform(get("/api/cities/{city}", "Kraków"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.message").value("City service is unavailable"));
 
         weatherService.verify(0, anyRequestedFor(anyUrl()));
         infoService.verify(0, anyRequestedFor(anyUrl()));
@@ -121,18 +194,6 @@ class CityInfoControllerIntegrationTest {
         cityService.verify(0, anyRequestedFor(anyUrl()));
         weatherService.verify(0, anyRequestedFor(anyUrl()));
         infoService.verify(0, anyRequestedFor(anyUrl()));
-    }
-
-    // na razie awaria jednego serwisu = błąd całego zapytania; w etapie 5 zmienimy to na 206
-    @Test
-    void shouldReturn502WhenWeatherServiceFails() throws Exception {
-        stubAllServicesForKrakow();
-        weatherService.stubFor(WireMock.get(urlPathEqualTo(WEATHER_URL))
-                .willReturn(aResponse().withStatus(500)));
-
-        mockMvc.perform(get("/api/cities/{city}", "Kraków"))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.message").value("Unexpected error from internal service"));
     }
 
     // happy path: wszystkie serwisy odpowiadają danymi dla Krakowa

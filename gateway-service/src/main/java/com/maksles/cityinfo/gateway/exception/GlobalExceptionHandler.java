@@ -23,10 +23,10 @@ public class GlobalExceptionHandler {
         return new ErrorDto(exception.getMessage());
     }
 
-    // błąd serwisu wewnętrznego - w etapie 5 zamienimy to na odpowiedź częściową (206)
+    // błąd city-service - bez miasta nie ma odpowiedzi częściowej
     @ExceptionHandler(FeignException.class)
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
-    public ErrorDto handleInternalServiceError(FeignException exception) {
-        return new ErrorDto("Unexpected error from internal service");
+    public ErrorDto handleCityServiceError(FeignException exception) {
+        return new ErrorDto("City service is unavailable");
     }
 }
