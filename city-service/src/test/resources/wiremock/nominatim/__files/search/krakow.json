@@ -1,0 +1,18 @@
+[
+  {
+    "place_id": 123456,
+    "lat": "50.0619474",
+    "lon": "19.9368564",
+    "category": "boundary",
+    "type": "administrative",
+    "addresstype": "city",
+    "name": "Kraków",
+    "display_name": "Kraków, województwo małopolskie, Polska",
+    "address": {
+      "city": "Kraków",
+      "state": "województwo małopolskie",
+      "country": "Polska",
+      "country_code": "pl"
+    }
+  }
+]
