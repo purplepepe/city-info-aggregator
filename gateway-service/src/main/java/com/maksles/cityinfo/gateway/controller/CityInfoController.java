@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +46,7 @@ public class CityInfoController {
             @ApiResponse(responseCode = "502", description = "City service is unavailable",
                     content = @Content(schema = @Schema(implementation = ErrorDto.class)))
     })
-    @GetMapping("/{city}")
+    @GetMapping(value = "/{city}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<CityInfoDto> getCityInfo(
             @Parameter(description = "City name", example = "Lodz")
             @PathVariable("city") String city,

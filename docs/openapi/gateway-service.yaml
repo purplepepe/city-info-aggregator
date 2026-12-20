@@ -48,31 +48,31 @@ paths:
         "502":
           description: City service is unavailable
           content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ErrorDto"
-        "400":
-          description: Invalid parameters
-          content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "404":
           description: City not found
           content:
-            '*/*':
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "400":
+          description: Invalid parameters
+          content:
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "200":
           description: Complete response
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CityInfoDto"
         "206":
           description: Partial response - some data sources are unavailable
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CityInfoDto"
 components:

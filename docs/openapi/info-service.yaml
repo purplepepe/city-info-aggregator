@@ -56,25 +56,25 @@ paths:
         "404":
           description: Not Found
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "502":
           description: Wikipedia API is unavailable
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "400":
           description: "Invalid coordinates, language or limit"
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "200":
           description: List of nearby articles (may be empty)
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -95,27 +95,28 @@ paths:
         example: PL
       responses:
         "404":
-          description: Not Found
+          description: Currency not found for country or not supported by exchange
+            rate API
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "502":
           description: Exchange rate API is unavailable
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "400":
           description: Invalid country code
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "200":
           description: Exchange rates found
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ExchangeRatesDto"
 components:

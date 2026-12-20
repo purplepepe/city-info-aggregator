@@ -45,19 +45,19 @@ paths:
         "400":
           description: Invalid coordinates or units
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "502":
           description: Open-Meteo is unavailable
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "200":
           description: Current weather
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/WeatherDto"
 components:

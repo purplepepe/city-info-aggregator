@@ -33,34 +33,34 @@ paths:
           default: pl
         example: pl
       responses:
-        "502":
-          description: Nominatim is unavailable
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ErrorDto"
         "429":
           description: Rate limit for geocoding API exceeded
           content:
-            '*/*':
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "502":
+          description: Nominatim is unavailable
+          content:
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "404":
           description: City not found
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "400":
           description: Invalid query
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
         "200":
           description: City found
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CityDto"
 components:

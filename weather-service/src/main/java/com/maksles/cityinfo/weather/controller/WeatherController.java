@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,7 +37,7 @@ public class WeatherController {
             @ApiResponse(responseCode = "502", description = "Open-Meteo is unavailable",
                     content = @Content(schema = @Schema(implementation = ErrorDto.class)))
     })
-    @GetMapping
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public WeatherDto getWeather(
             @Parameter(description = "Latitude", example = "51.7687")
             @RequestParam("lat") double lat,
