@@ -1,0 +1,39 @@
+{
+  "latitude": 50.06,
+  "longitude": 19.94,
+  "generationtime_ms": 0.05,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 219.0,
+  "current_units": {
+    "time": "iso8601",
+    "interval": "seconds",
+    "temperature_2m": "°C",
+    "apparent_temperature": "°C",
+    "weather_code": "wmo code"
+  },
+  "current": {
+    "time": "2025-09-23T11:45",
+    "interval": 900,
+    "temperature_2m": 18.4,
+    "apparent_temperature": 17.9,
+    "weather_code": 3
+  },
+  "hourly_units": {
+    "time": "iso8601",
+    "temperature_2m": "°C"
+  },
+  "hourly": {
+    "time": [
+      "2025-09-23T12:00",
+      "2025-09-23T13:00",
+      "2025-09-23T14:00"
+    ],
+    "temperature_2m": [
+      19.2,
+      19.8,
+      20.1
+    ]
+  }
+}
