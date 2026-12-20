@@ -7,6 +7,7 @@ import com.maksles.cityinfo.info.exception.CurrencyNotFoundException;
 import com.maksles.cityinfo.info.exception.UnsupportedCurrencyException;
 import feign.FeignException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.Currency;
@@ -27,6 +28,8 @@ public class ExchangeRateService {
         this.targetCurrencies = targetCurrencies;
     }
 
+    // cache: klucz to kod rodzaju, wyjątki nie trafiają do cache
+    @Cacheable(cacheNames = "exchange-rates", key = "#command.country()")
     public FrankfurterRatesDto getExchangeRates(GetExchangeRatesCommand command) {
         String localCurrency = findCurrencyCodeOrThrow(command.country());
         try {

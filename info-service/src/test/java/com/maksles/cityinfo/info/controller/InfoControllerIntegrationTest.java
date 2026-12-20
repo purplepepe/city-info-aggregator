@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.test.web.servlet.MockMvc;
 import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
@@ -20,7 +21,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -45,9 +45,14 @@ class InfoControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private CacheManager cacheManager;
+
     @BeforeEach
-    void resetWireMock() {
+    void setUp() {
         wireMock.resetAll();   // każdy test zaczyna z czystymi stubami i licznikiem zapytań
+        // cache pamięta odpowiedzi z poprzednich testów - każdy test zaczyna z pustym cache
+        cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
     }
 
     @Test
@@ -112,6 +117,23 @@ class InfoControllerIntegrationTest {
 
         // 500 jest ponawiane - 3 próby = external-api.retry.max-attempts
         wireMock.verify(3, getRequestedFor(urlPathEqualTo(API_URL)));
+    }
+
+    // cache: te same artykuły drugi raz obsłużone z pamięci, bez wołania Wikipedii
+    @Test
+    void shouldServeRepeatedRequestFromCacheWithoutCallingWikipediaAgain() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(API_URL))
+                .willReturn(okJsonResponse("geosearch/krakow.json")));
+
+        for (int request = 0; request < 2; request++) {
+            mockMvc.perform(get("/internal/info")
+                            .param("lat", "50.0614")
+                            .param("lon", "19.9383"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(2)));
+        }
+
+        wireMock.verify(1, getRequestedFor(urlPathEqualTo(API_URL)));
     }
 
     // odpowiedź 200 z treścią z pliku w __files

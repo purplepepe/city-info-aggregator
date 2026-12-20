@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.test.web.servlet.MockMvc;
 import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
@@ -26,7 +27,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // test całej ścieżki: kontroler -> serwis -> klient Feign -> WireMock udający Nominatim
-@SpringBootTest(properties = {"external-api.retry.period=10", "external-api.retry.max-period=50"})
+@SpringBootTest(properties = {
+        "external-api.retry.period=10",
+        "external-api.retry.max-period=50",
+        // w tych testach limit nie przeszkadza - sam rate limiter testujemy w osobnej klasie
+        "nominatim.rate-limit.limit-for-period=100"})
 @AutoConfigureMockMvc
 @EnableWireMock(@ConfigureWireMock(
         name = "nominatim",
@@ -42,9 +47,14 @@ class CityControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private CacheManager cacheManager;
+
     @BeforeEach
-    void resetWireMock() {
+    void setUp() {
         wireMock.resetAll();   // każdy test zaczyna z czystymi stubami i licznikiem zapytań
+        // cache pamięta odpowiedzi z poprzednich testów - każdy test zaczyna z pustym cache
+        cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
     }
 
     @Test
@@ -138,6 +148,21 @@ class CityControllerIntegrationTest {
 
         mockMvc.perform(get("/internal/city").param("query", "krakow"))
                 .andExpect(status().isBadGateway());
+
+        wireMock.verify(1, getRequestedFor(urlPathEqualTo(SEARCH_URL)));
+    }
+
+    // cache: drugie zapytanie (inna wielkość liter) obsłużone z pamięci, bez wołania Nominatim
+    @Test
+    void shouldServeRepeatedQueryFromCacheWithoutCallingNominatimAgain() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(SEARCH_URL))
+                .willReturn(okJsonResponse("search/krakow.json")));
+
+        mockMvc.perform(get("/internal/city").param("query", "Krakow"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/internal/city").param("query", "krakow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Kraków"));
 
         wireMock.verify(1, getRequestedFor(urlPathEqualTo(SEARCH_URL)));
     }

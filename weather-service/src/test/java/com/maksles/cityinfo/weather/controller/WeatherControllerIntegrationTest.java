@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.test.web.servlet.MockMvc;
 import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
@@ -42,9 +43,14 @@ class WeatherControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private CacheManager cacheManager;
+
     @BeforeEach
-    void resetWireMock() {
+    void setUp() {
         wireMock.resetAll();   // każdy test zaczyna z czystymi stubami i licznikiem zapytań
+        // cache pamięta odpowiedzi z poprzednich testów - każdy test zaczyna z pustym cache
+        cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
     }
 
     @Test
@@ -134,6 +140,23 @@ class WeatherControllerIntegrationTest {
                 .andExpect(jsonPath("$.temp").value(18.4));
 
         wireMock.verify(2, getRequestedFor(urlPathEqualTo(FORECAST_URL)));
+    }
+
+    // cache: ta sama prognoza drugi raz obsłużona z pamięci, bez wołania Open-Meteo
+    @Test
+    void shouldServeRepeatedRequestFromCacheWithoutCallingOpenMeteoAgain() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(FORECAST_URL))
+                .willReturn(okJsonResponse("forecast/krakow.json")));
+
+        for (int request = 0; request < 2; request++) {
+            mockMvc.perform(get("/internal/weather")
+                            .param("lat", "50.0619")
+                            .param("lon", "19.9369"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.temp").value(18.4));
+        }
+
+        wireMock.verify(1, getRequestedFor(urlPathEqualTo(FORECAST_URL)));
     }
 
     // odpowiedź 200 z treścią z pliku w __files

@@ -5,6 +5,7 @@ import com.maksles.cityinfo.info.client.WikipediaPageDto;
 import com.maksles.cityinfo.info.client.WikipediaQueryDto;
 import com.maksles.cityinfo.info.command.GetInfoCommand;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -26,6 +27,8 @@ public class InfoService {
     }
 
     // artykuły z Wikipedii w pobliżu miasta; brak artykułów -> pusta lista
+    // cache: klucz to cały command
+    @Cacheable(cacheNames = "articles")
     public List<WikipediaPageDto> getNearbyArticles(GetInfoCommand command) {
         return Optional.ofNullable(wikipediaClient.searchNearby(
                         toWikipediaUrl(command.lang()), toCoordinates(command), command.limit()).query())

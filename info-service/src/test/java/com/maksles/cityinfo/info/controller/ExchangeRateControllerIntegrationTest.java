@@ -8,13 +8,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.test.web.servlet.MockMvc;
 import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
 import org.wiremock.spring.InjectWireMock;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
-import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,9 +41,14 @@ class ExchangeRateControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private CacheManager cacheManager;
+
     @BeforeEach
-    void resetWireMock() {
+    void setUp() {
         wireMock.resetAll();   // każdy test zaczyna z czystymi stubami i licznikiem zapytań
+        // cache pamięta odpowiedzi z poprzednich testów - każdy test zaczyna z pustym cache
+        cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
     }
 
     // waluta lokalna PLN, kursy tylko dla pozostałych walut z listy
@@ -100,6 +110,21 @@ class ExchangeRateControllerIntegrationTest {
 
         // 500 jest ponawiane - 3 próby = external-api.retry.max-attempts
         wireMock.verify(3, getRequestedFor(urlPathEqualTo(LATEST_URL)));
+    }
+
+    // cache: kursy dla tego samego kraju drugi raz obsłużone z pamięci, bez wołania Frankfurtera
+    @Test
+    void shouldServeRepeatedRequestFromCacheWithoutCallingFrankfurterAgain() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(LATEST_URL))
+                .willReturn(jsonResponse(200, "latest/pln.json")));
+
+        mockMvc.perform(get("/internal/fx").param("country", "PL"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/internal/fx").param("country", "pl"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.localCurrency").value("PLN"));
+
+        wireMock.verify(1, getRequestedFor(urlPathEqualTo(LATEST_URL)));
     }
 
     // odpowiedź z podanym statusem i treścią z pliku w __files
