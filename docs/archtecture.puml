@@ -1,0 +1,36 @@
+@startuml
+' layout smetana - diagram renderuje się bez instalowania Graphviz
+!pragma layout smetana
+title City Info Aggregator - architektura
+
+actor "Klient" as client
+
+node "docker compose" {
+  component "gateway-service\n:8080\n(circuit breaker, fallback 206)" as gateway
+  component "city-service\n:8081\n(cache 24 h, rate limit 1 req/s)" as city
+  component "weather-service\n:8082\n(cache 10 min)" as weather
+  component "info-service\n:8083\n(cache 1 h)" as info
+}
+
+cloud "Zewnętrzne API" {
+  component "Nominatim\n(OpenStreetMap)" as nominatim
+  component "Open-Meteo" as openmeteo
+  component "Wikipedia\n(geosearch)" as wikipedia
+  component "Frankfurter\n(kursy EBC)" as frankfurter
+}
+
+client --> gateway : GET /api/cities/{city}
+gateway --> city : GET /internal/city
+gateway --> weather : GET /internal/weather
+gateway --> info : GET /internal/info\nGET /internal/fx
+
+city --> nominatim : retry 429/5xx
+weather --> openmeteo : retry 429/5xx
+info --> wikipedia : retry 429/5xx
+info --> frankfurter : retry 429/5xx
+
+note bottom of gateway
+  traceId przekazywany nagłówkiem
+  traceparent do wszystkich serwisów
+end note
+@enduml
