@@ -8,6 +8,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,10 +27,13 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 
 // test całej ścieżki gateway: trzy WireMocki udają serwisy wewnętrzne, circuit breaker działa naprawdę
 @SpringBootTest
 @AutoConfigureMockMvc
+// w testach Spring Boot domyślnie wyłącza tracing. Włączamy go by sprawdzić propagację traceId
+@AutoConfigureObservability
 @EnableWireMock({
         @ConfigureWireMock(
                 name = "city-service",
@@ -50,6 +54,7 @@ class CityInfoControllerIntegrationTest {
     private static final String WEATHER_URL = "/internal/weather";
     private static final String INFO_URL = "/internal/info";
     private static final String FX_URL = "/internal/fx";
+    private static final String TRACEPARENT_PATTERN = "00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]";
 
     @InjectWireMock("city-service")
     private WireMockServer cityService;
@@ -194,6 +199,24 @@ class CityInfoControllerIntegrationTest {
         cityService.verify(0, anyRequestedFor(anyUrl()));
         weatherService.verify(0, anyRequestedFor(anyUrl()));
         infoService.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    // tracing: każde wywołanie serwisu wewnętrznego (także z wątków circuit breakera) niesie nagłówek traceparent
+    @Test
+    void shouldPropagateTraceContextToAllInternalServices() throws Exception {
+        stubAllServicesForKrakow();
+
+        mockMvc.perform(get("/api/cities/{city}", "Kraków"))
+                .andExpect(status().isOk());
+
+        cityService.verify(getRequestedFor(urlPathEqualTo(CITY_URL))
+                .withHeader("traceparent", matching(TRACEPARENT_PATTERN)));
+        weatherService.verify(getRequestedFor(urlPathEqualTo(WEATHER_URL))
+                .withHeader("traceparent", matching(TRACEPARENT_PATTERN)));
+        infoService.verify(getRequestedFor(urlPathEqualTo(INFO_URL))
+                .withHeader("traceparent", matching(TRACEPARENT_PATTERN)));
+        infoService.verify(getRequestedFor(urlPathEqualTo(FX_URL))
+                .withHeader("traceparent", matching(TRACEPARENT_PATTERN)));
     }
 
     // happy path: wszystkie serwisy odpowiadają danymi dla Krakowa

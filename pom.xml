@@ -82,6 +82,21 @@
             <version>${wiremock-spring-boot.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- tracing: traceId/spanId w logach i propagacja nagłówka traceparent między serwisami -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-brave</artifactId>
+        </dependency>
+        <!-- przekazywanie kontekstu śledzenia w wywołaniach Feign -->
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-micrometer</artifactId>
+        </dependency>
+        <!-- metryki w formacie Prometheus (/actuator/prometheus) -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
