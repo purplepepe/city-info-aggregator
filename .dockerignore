@@ -1,0 +1,7 @@
+# pliki, których nie kopiujemy do obrazu przy budowaniu
+**/target/
+.idea/
+.git/
+docs/
+*.iml
+*.log

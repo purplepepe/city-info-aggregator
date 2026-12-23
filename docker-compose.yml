@@ -1,0 +1,72 @@
+# cały system jednym poleceniem: docker compose up --build
+services:
+
+  city-service:
+    build:
+      context: .
+      args:
+        MODULE: city-service
+    ports:
+      - "8081:8081"
+    # serwis gotowy dopiero, gdy /actuator/health/readiness zwraca UP
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  weather-service:
+    build:
+      context: .
+      args:
+        MODULE: weather-service
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  info-service:
+    build:
+      context: .
+      args:
+        MODULE: info-service
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  gateway-service:
+    build:
+      context: .
+      args:
+        MODULE: gateway-service
+    ports:
+      - "8080:8080"
+    # w sieci Dockera serwisy widzą się po nazwach kontenerów
+    environment:
+      CITY_SERVICE_URL: http://city-service:8081
+      WEATHER_SERVICE_URL: http://weather-service:8082
+      INFO_SERVICE_URL: http://info-service:8083
+    # gateway startuje dopiero, gdy wszystkie serwisy wewnętrzne są gotowe
+    depends_on:
+      city-service:
+        condition: service_healthy
+      weather-service:
+        condition: service_healthy
+      info-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
