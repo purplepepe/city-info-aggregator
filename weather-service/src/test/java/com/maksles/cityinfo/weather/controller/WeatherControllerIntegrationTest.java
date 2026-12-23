@@ -19,13 +19,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // test całej ścieżki: kontroler -> serwis -> klient Feign -> WireMock udający Open-Meteo
-@SpringBootTest
+@SpringBootTest(properties = {"external-api.retry.period=10", "external-api.retry.max-period=50"})
 @AutoConfigureMockMvc
 @EnableWireMock(@ConfigureWireMock(
         name = "open-meteo",
@@ -110,6 +111,29 @@ class WeatherControllerIntegrationTest {
                         .param("lon", "19.9369"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message").value("Unexpected error from weather API"));
+
+        // 500 jest ponawiane - 3 próby = external-api.retry.max-attempts
+        wireMock.verify(3, getRequestedFor(urlPathEqualTo(FORECAST_URL)));
+    }
+
+    // retry: pierwsza próba 503, druga się udaje
+    @Test
+    void shouldRetryAndReturnWeatherWhenOpenMeteoRecoversAfter503() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(FORECAST_URL)).inScenario("retry")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(503))
+                .willSetStateTo("recovered"));
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(FORECAST_URL)).inScenario("retry")
+                .whenScenarioStateIs("recovered")
+                .willReturn(okJsonResponse("forecast/krakow.json")));
+
+        mockMvc.perform(get("/internal/weather")
+                        .param("lat", "50.0619")
+                        .param("lon", "19.9369"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temp").value(18.4));
+
+        wireMock.verify(2, getRequestedFor(urlPathEqualTo(FORECAST_URL)));
     }
 
     // odpowiedź 200 z treścią z pliku w __files

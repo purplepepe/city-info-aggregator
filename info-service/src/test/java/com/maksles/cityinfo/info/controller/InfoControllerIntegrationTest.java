@@ -20,6 +20,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // test całej ścieżki: kontroler -> serwis -> klient Feign -> WireMock udający Wikipedię
 // szablon adresu też wskazuje na WireMocka - bez %s, więc język nie zmienia adresu
-@SpringBootTest
+@SpringBootTest(properties = {"external-api.retry.period=10", "external-api.retry.max-period=50"})
 @AutoConfigureMockMvc
 @EnableWireMock(@ConfigureWireMock(
         name = "wikipedia",
@@ -108,6 +109,9 @@ class InfoControllerIntegrationTest {
                         .param("lon", "19.9383"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message").value("Unexpected error from external API"));
+
+        // 500 jest ponawiane - 3 próby = external-api.retry.max-attempts
+        wireMock.verify(3, getRequestedFor(urlPathEqualTo(API_URL)));
     }
 
     // odpowiedź 200 z treścią z pliku w __files

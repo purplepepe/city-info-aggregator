@@ -20,12 +20,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // test całej ścieżki: kontroler -> serwis -> klient Feign -> WireMock udający Nominatim
-@SpringBootTest
+@SpringBootTest(properties = {"external-api.retry.period=10", "external-api.retry.max-period=50"})
 @AutoConfigureMockMvc
 @EnableWireMock(@ConfigureWireMock(
         name = "nominatim",
@@ -94,6 +95,51 @@ class CityControllerIntegrationTest {
         mockMvc.perform(get("/internal/city").param("query", "krakow"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message").value("Unexpected error from geocoding API"));
+
+        // 500 jest ponawiane - 3 próby = external-api.retry.max-attempts
+        wireMock.verify(3, getRequestedFor(urlPathEqualTo(SEARCH_URL)));
+    }
+
+    // retry: pierwsza próba 503, druga się udaje
+    @Test
+    void shouldRetryAndReturnCityWhenNominatimRecoversAfter503() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(SEARCH_URL)).inScenario("retry")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(503))
+                .willSetStateTo("recovered"));
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(SEARCH_URL)).inScenario("retry")
+                .whenScenarioStateIs("recovered")
+                .willReturn(okJsonResponse("search/krakow.json")));
+
+        mockMvc.perform(get("/internal/city").param("query", "krakow"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Kraków"));
+
+        wireMock.verify(2, getRequestedFor(urlPathEqualTo(SEARCH_URL)));
+    }
+
+    // 429 (limit zapytań) też jest ponawiane - po 3 próbach 502
+    @Test
+    void shouldReturn502AfterAllRetriesWhenNominatimKeepsReturning429() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(SEARCH_URL))
+                .willReturn(aResponse().withStatus(429)));
+
+        mockMvc.perform(get("/internal/city").param("query", "krakow"))
+                .andExpect(status().isBadGateway());
+
+        wireMock.verify(3, getRequestedFor(urlPathEqualTo(SEARCH_URL)));
+    }
+
+    // 400 to błąd zapytania, nie awaria - ponowienie nic nie zmieni
+    @Test
+    void shouldNotRetryWhenNominatimReturns400() throws Exception {
+        wireMock.stubFor(WireMock.get(urlPathEqualTo(SEARCH_URL))
+                .willReturn(aResponse().withStatus(400)));
+
+        mockMvc.perform(get("/internal/city").param("query", "krakow"))
+                .andExpect(status().isBadGateway());
+
+        wireMock.verify(1, getRequestedFor(urlPathEqualTo(SEARCH_URL)));
     }
 
     // odpowiedź 200 z treścią z pliku w __files
